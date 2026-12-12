@@ -39,6 +39,10 @@ CREATE TABLE IF NOT EXISTS segment_files (
     byte_size INTEGER NOT NULL DEFAULT 0,
     page_count INTEGER NOT NULL DEFAULT 0,
     formal_status TEXT NOT NULL DEFAULT 'draft',
+    formal_page_count INTEGER NOT NULL DEFAULT 0,
+    quarantine_page_count INTEGER NOT NULL DEFAULT 0,
+    torn_magic_count INTEGER NOT NULL DEFAULT 0,
+    policy_id TEXT NOT NULL DEFAULT '',
     FOREIGN KEY(volume_id) REFERENCES segment_volumes(id),
     UNIQUE(volume_id, seg_no)
 );
@@ -86,7 +90,23 @@ CREATE TABLE IF NOT EXISTS quarantine_rows (
     page_index INTEGER NOT NULL,
     error_code TEXT NOT NULL,
     raw_hex TEXT NOT NULL,
+    magic_actual TEXT NOT NULL DEFAULT '',
+    policy_id TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     FOREIGN KEY(volume_id) REFERENCES segment_volumes(id)
 );
 """
+
+#: 旧库增量迁移：列名 -> 列定义（CREATE TABLE IF NOT EXISTS 不会改已有表）。
+COLUMN_MIGRATIONS: dict[str, list[tuple[str, str]]] = {
+    "segment_files": [
+        ("formal_page_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("quarantine_page_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("torn_magic_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("policy_id", "TEXT NOT NULL DEFAULT ''"),
+    ],
+    "quarantine_rows": [
+        ("magic_actual", "TEXT NOT NULL DEFAULT ''"),
+        ("policy_id", "TEXT NOT NULL DEFAULT ''"),
+    ],
+}

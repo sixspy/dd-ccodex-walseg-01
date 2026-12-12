@@ -81,20 +81,55 @@ class SegmentRepo:
         byte_size: int,
         page_count: int,
         formal_status: str,
+        formal_page_count: int | None = None,
+        quarantine_page_count: int | None = None,
+        torn_magic_count: int = 0,
+        policy_id: str = "",
     ) -> None:
+        if formal_page_count is None:
+            formal_page_count = page_count if formal_status == "formal" else 0
+        if quarantine_page_count is None:
+            quarantine_page_count = page_count if formal_status != "formal" else 0
         self.store.execute(
             """
-            INSERT INTO segment_files(volume_id, seg_no, epoch, path_label, byte_size, page_count, formal_status)
-            VALUES (?,?,?,?,?,?,?)
+            INSERT INTO segment_files(
+                volume_id, seg_no, epoch, path_label, byte_size, page_count,
+                formal_status, formal_page_count, quarantine_page_count,
+                torn_magic_count, policy_id
+            )
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(volume_id, seg_no) DO UPDATE SET
                 epoch=excluded.epoch,
                 path_label=excluded.path_label,
                 byte_size=excluded.byte_size,
                 page_count=excluded.page_count,
-                formal_status=excluded.formal_status
+                formal_status=excluded.formal_status,
+                formal_page_count=excluded.formal_page_count,
+                quarantine_page_count=excluded.quarantine_page_count,
+                torn_magic_count=excluded.torn_magic_count,
+                policy_id=excluded.policy_id
             """,
-            (volume_id, seg_no, epoch, path_label, byte_size, page_count, formal_status),
+            (
+                volume_id,
+                seg_no,
+                epoch,
+                path_label,
+                byte_size,
+                page_count,
+                formal_status,
+                formal_page_count,
+                quarantine_page_count,
+                torn_magic_count,
+                policy_id,
+            ),
         )
+
+    def next_seg_no(self, conn, volume_id: int) -> int:
+        row = conn.execute(
+            "SELECT COALESCE(MAX(seg_no), 0) + 1 AS nxt FROM segment_files WHERE volume_id = ?",
+            (volume_id,),
+        ).fetchone()
+        return int(row["nxt"])
 
 
 class IngestRepo:
@@ -177,14 +212,51 @@ class QuarantineRepo:
     def __init__(self, store: SqliteStore) -> None:
         self.store = store
 
-    def add(self, volume_id: int, page_index: int, error_code: str, raw_hex: str) -> None:
+    def add(
+        self,
+        volume_id: int,
+        page_index: int,
+        error_code: str,
+        raw_hex: str,
+        magic_actual: str = "",
+        policy_id: str = "",
+        conn=None,
+    ) -> int:
+        if conn is not None:
+            cur = conn.execute(
+                """
+                INSERT INTO quarantine_rows(
+                    volume_id, page_index, error_code, raw_hex,
+                    magic_actual, policy_id, created_at
+                )
+                VALUES (?,?,?,?,?,?,?)
+                """,
+                (
+                    volume_id,
+                    page_index,
+                    error_code,
+                    raw_hex,
+                    magic_actual,
+                    policy_id,
+                    utc_now(),
+                ),
+            )
+            return int(cur.lastrowid or 0)
         self.store.execute(
             """
-            INSERT INTO quarantine_rows(volume_id, page_index, error_code, raw_hex, created_at)
-            VALUES (?,?,?,?,?)
+            INSERT INTO quarantine_rows(
+                volume_id, page_index, error_code, raw_hex,
+                magic_actual, policy_id, created_at
+            )
+            VALUES (?,?,?,?,?,?,?)
             """,
-            (volume_id, page_index, error_code, raw_hex, utc_now()),
+            (volume_id, page_index, error_code, raw_hex, magic_actual, policy_id, utc_now()),
         )
+        row = self.store.fetchone(
+            "SELECT id FROM quarantine_rows WHERE volume_id=? ORDER BY id DESC LIMIT 1",
+            (volume_id,),
+        )
+        return int(row["id"]) if row else 0
 
     def list_for_volume(self, volume_id: int) -> list[dict[str, Any]]:
         rows = self.store.fetchall(

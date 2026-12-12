@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
-
 from fastapi import Depends, FastAPI, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from walseg.api.deps import get_auth, get_store, require_operator
-from walseg.ingest.pipeline import IngestPipeline
+from walseg.ingest.pipeline import IngestPipeline, IngestQuotaError
 from walseg.ingest.validators import validate_byte_length, validate_quota, validate_source_name
 from walseg.journal.replay import ReplayPlanner, format_journal_row
 from walseg.settings import SESSION_COOKIE, repo_root
@@ -17,21 +15,27 @@ from walseg.slotbook.registry import discover_faults
 from walseg.store.repos import IngestRepo, QuarantineRepo, SegmentRepo, VolumeRepo
 from walseg.store.volume_stats import all_volume_cards, volume_dashboard
 from walseg.api.help_text import help_bundle
+from walseg.wal.magic_policy import policy_descriptor
 from walseg.wal.record_lexicon import export_flat, lexicon_stats
-from walseg.wal.segment_scan import scan_segment_bytes, scan_to_api
+from walseg.wal.segment_scan import build_decode_report
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="WAL 段实验室", version="0.1.0")
+    app = FastAPI(title="WAL 段实验室", version="0.2.0-walseg-01")
     static_root = repo_root() / "static"
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "service": "walseg"}
+        return {"ok": True, "service": "walseg", "policy": "walseg-01"}
 
     @app.get("/api/help")
     def help_index():
         return {"ok": True, "items": help_bundle()}
+
+    @app.get("/api/policy/torn-magic")
+    def torn_magic_policy(profile: dict = Depends(require_operator)):
+        """walseg-01 定调口径（乙路径）：三面与压测核对的唯一策略声明。"""
+        return {"ok": True, "policy": policy_descriptor()}
 
     @app.post("/api/auth/login")
     async def login(payload: dict):
@@ -41,7 +45,6 @@ def create_app() -> FastAPI:
         if result is None:
             return {"ok": False, "message": "账号或口令错误"}
         token, profile = result
-        from fastapi.responses import JSONResponse
 
         resp = JSONResponse({"ok": True, "profile": profile})
         resp.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
@@ -104,8 +107,15 @@ def create_app() -> FastAPI:
         ok_name, name_or_msg = validate_source_name(source_name)
         if not ok_name:
             return {"ok": False, "message": name_or_msg}
-        outcome = IngestPipeline(store).run(int(profile["id"]), vol_key, name_or_msg, raw, strict_crc=strict_crc)
-        return {"ok": True, "outcome": asdict(outcome)}
+        try:
+            outcome = IngestPipeline(store).run(
+                int(profile["id"]), vol_key, name_or_msg, raw, strict_crc=strict_crc
+            )
+        except IngestQuotaError as exc:
+            return {"ok": False, "message": str(exc)}
+        except ValueError as exc:
+            return {"ok": False, "message": str(exc)}
+        return {"ok": True, "outcome": outcome.to_api()}
 
     @app.get("/api/ingest/jobs/{job_key}")
     def ingest_job(job_key: str, profile: dict = Depends(require_operator)):
@@ -117,8 +127,9 @@ def create_app() -> FastAPI:
     @app.post("/api/decode/preview")
     async def decode_preview(file: UploadFile = File(...), profile: dict = Depends(require_operator)):
         raw = await file.read()
-        rows = scan_segment_bytes(raw, strict_crc=True)
-        return {"ok": True, "pages": scan_to_api(rows)}
+        # 解码台只扫页不上账；页灯/升格判定与投喂、段卷面共用 magic_policy 口径。
+        report = build_decode_report(raw, strict_crc=True)
+        return {"ok": True, **report}
 
     @app.get("/api/slotbook/faults")
     def slotbook_faults(profile: dict = Depends(require_operator)):

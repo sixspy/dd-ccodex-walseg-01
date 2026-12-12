@@ -13,6 +13,7 @@ from walseg.wal.constants import (
     RECORD_TYPE_NAMES,
 )
 from walseg.wal.crc import crc32_bytes, verify_page_crc
+from walseg.wal.magic_policy import TORN_MAGIC_CODE, check_page_magic
 from walseg.wal.tlv import TlvError, TlvRecord, iter_records, pack_record
 
 
@@ -43,9 +44,12 @@ class PageCodecError(Exception):
 def parse_header(page: bytes) -> PageHeader:
     if len(page) != PAGE_SIZE:
         raise PageCodecError("PAGE_SIZE", f"页长应为 {PAGE_SIZE}")
+    # walseg-01 定调：魔数四字节硬校验唯一走 magic_policy（乙路径口径），
+    # 撕裂即 TORN_MAGIC，绝不因 strict_crc 或任何宽松开关放行。
+    verdict = check_page_magic(page)
+    if not verdict.ok:
+        raise PageCodecError(TORN_MAGIC_CODE, verdict.message)
     magic = bytes(page[0:4])
-    if magic != MAGIC:
-        raise PageCodecError("TORN_MAGIC", f"魔数异常: {magic!r}")
     page_type = page[4]
     flags = page[5]
     epoch = struct.unpack_from("<I", page, 6)[0]

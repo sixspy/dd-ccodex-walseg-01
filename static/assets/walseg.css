@@ -105,3 +105,86 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #2a3545; }
 .theme-line-37 { border-left: 3px solid hsl(851, 55%, 55%); padding-left: 8px; }
 .theme-line-38 { border-left: 3px solid hsl(874, 55%, 55%); padding-left: 8px; }
 .theme-line-39 { border-left: 3px solid hsl(897, 55%, 55%); padding-left: 8px; }
+
+/* ===== walseg-01 残缺页头魔数 · 三面口径灯与双卷账实 ===== */
+.topbar-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
+.policy-chip {
+  display: inline-block; font-size: 0.78rem; color: #ffd479;
+  border: 1px solid rgba(229, 192, 123, 0.55); background: rgba(229, 192, 123, 0.10);
+  border-radius: 999px; padding: 4px 12px; white-space: nowrap;
+}
+.policy-chip.small { font-size: 0.76rem; padding: 2px 10px; }
+.policy-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+.policy-banner {
+  display: flex; gap: 10px; align-items: flex-start;
+  border: 1px solid rgba(61, 158, 239, 0.45); background: rgba(61, 158, 239, 0.08);
+  border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.88rem;
+}
+.policy-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; background: var(--accent); flex: 0 0 auto; }
+.policy-id { font-size: 0.74rem; color: var(--muted); word-break: break-all; }
+
+.lamp {
+  display: inline-block; width: 12px; height: 12px; border-radius: 50%;
+  flex: 0 0 auto; vertical-align: middle;
+}
+.lamp-green { background: var(--ok); box-shadow: 0 0 8px rgba(152, 195, 121, 0.8); }
+.lamp-red { background: var(--danger); box-shadow: 0 0 8px rgba(224, 108, 117, 0.8); }
+.lamp-yellow { background: #e5c07b; box-shadow: 0 0 8px rgba(229, 192, 123, 0.8); }
+.lamp-green-text { color: var(--ok); }
+.lamp-red-text { color: var(--danger); }
+
+.decode-summary {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+  border: 1px solid #2a3545; background: rgba(255, 255, 255, 0.02); font-size: 0.9rem;
+}
+.page-lamp-row {
+  border: 1px solid #2a3545; border-left-width: 4px; border-radius: 8px;
+  padding: 8px 10px; margin-bottom: 8px; background: rgba(255, 255, 255, 0.015);
+}
+.page-lamp-row.row-green { border-left-color: var(--ok); }
+.page-lamp-row.row-red { border-left-color: var(--danger); background: rgba(224, 108, 117, 0.06); }
+.page-lamp-head { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+.lamp-text { font-size: 0.82rem; }
+.page-error-detail { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; }
+.torn-detail code, .magic-actual, code.policy-id {
+  background: #0f1419; border: 1px solid #2a3545; border-radius: 4px; padding: 1px 5px;
+  font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.78rem;
+}
+.replay-chain { margin-top: 14px; border-top: 1px dashed #2a3545; padding-top: 10px; }
+.chain-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.chain-chip { font-size: 0.78rem; border-radius: 999px; padding: 3px 10px; border: 1px solid; }
+.chain-ok { color: var(--ok); border-color: rgba(152, 195, 121, 0.5); background: rgba(152, 195, 121, 0.08); }
+.chain-bad { color: var(--danger); border-color: rgba(224, 108, 117, 0.5); background: rgba(224, 108, 117, 0.08); }
+
+.fault-card-wired { border-style: solid; border-color: rgba(152, 195, 121, 0.6); background: rgba(152, 195, 121, 0.06); }
+.wired-note { margin-top: 6px; font-size: 0.76rem; color: var(--ok); line-height: 1.5; }
+
+.board-kv { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.86rem; align-items: center; }
+.board-grid { margin-bottom: 4px; }
+.board-card { border-style: solid; border-color: #2a3545; }
+.quota-line { margin: 6px 0; font-size: 0.9rem; font-weight: 600; }
+.board-accounts { display: flex; gap: 8px; flex-wrap: wrap; font-size: 0.78rem; color: var(--muted); }
+
+.seg-table { font-size: 0.82rem; }
+.seg-table th, .seg-table td { padding: 7px 5px; }
+.path-cell { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.row-torn { background: rgba(224, 108, 117, 0.07); }
+.quarantine-panel h2 { display: flex; align-items: center; gap: 10px; }
+.shelf-count { font-size: 0.82rem; font-weight: 400; }
+.quarantine-table { font-size: 0.8rem; }
+.quarantine-table .magic-actual { color: #ffd479; }
+.journal-table .detail-cell { max-width: 420px; }
+
+.ingest-message { min-height: 1.2em; font-size: 0.88rem; line-height: 1.6; }
+.check-label { flex-direction: row !important; align-items: center; gap: 6px; }
+.check-label input { min-width: 0 !important; width: auto; }
+.last-job-card { border: 1px solid #2a3545; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.account-grid { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 6px; font-size: 0.86rem; }
+.surface-stack > .panel:last-child { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .topbar { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .topbar-right { justify-content: flex-start; }
+  .seg-table { display: block; overflow-x: auto; white-space: nowrap; }
+}

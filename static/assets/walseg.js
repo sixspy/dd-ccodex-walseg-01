@@ -6,6 +6,8 @@ createApp({
     WalsegIngestLane: window.WalsegIngestLane,
     WalsegJournalRail: window.WalsegJournalRail,
     WalsegDecodeBench: window.WalsegDecodeBench,
+    WalsegQuarantineShelf: window.WalsegQuarantineShelf,
+    WalsegVolumeBoard: window.WalsegVolumeBoard,
   },
   data() {
     return {
@@ -20,7 +22,15 @@ createApp({
       journal: [],
       faults: [],
       lastJob: null,
+      quarantine: [],
+      boardCards: [],
+      policy: null,
     };
+  },
+  computed: {
+    currentBoard() {
+      return this.boardCards.find((c) => c.vol_key === this.selectedVol) || null;
+    },
   },
   async mounted() {
     await this.trySession();
@@ -48,11 +58,28 @@ createApp({
       await this.bootstrap();
     },
     async bootstrap() {
-      await Promise.all([this.loadVolumes(), this.loadJournal(), this.loadFaults()]);
+      await Promise.all([
+        this.loadVolumes(),
+        this.loadJournal(),
+        this.loadFaults(),
+        this.loadPolicy(),
+        this.loadBoard(),
+      ]);
       if (this.volumes.length && !this.selectedVol) {
         this.selectedVol = this.volumes[0].vol_key;
       }
-      await this.loadSegments();
+      await Promise.all([this.loadSegments(), this.loadQuarantine()]);
+    },
+    async loadPolicy() {
+      try {
+        const res = await fetch("/api/policy/torn-magic", { credentials: "include" });
+        if (res.ok) {
+          const data = await res.json();
+          this.policy = data.policy || null;
+        }
+      } catch (err) {
+        this.policy = null;
+      }
     },
     async loadVolumes() {
       const res = await fetch("/api/volumes", { credentials: "include" });
@@ -64,6 +91,18 @@ createApp({
       const res = await fetch("/api/volumes/" + encodeURIComponent(this.selectedVol) + "/segments", { credentials: "include" });
       const data = await res.json();
       this.segments = data.items || [];
+    },
+    async loadQuarantine() {
+      if (!this.selectedVol) { this.quarantine = []; return; }
+      const res = await fetch("/api/quarantine/" + encodeURIComponent(this.selectedVol), { credentials: "include" });
+      const data = await res.json();
+      this.quarantine = data.items || [];
+    },
+    async loadBoard() {
+      const res = await fetch("/api/volumes/board", { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.boardCards = data.items || [];
     },
     async loadJournal() {
       const res = await fetch("/api/journal/recent", { credentials: "include" });
@@ -77,11 +116,17 @@ createApp({
     },
     onSelectVol(key) {
       this.selectedVol = key;
-      this.loadSegments();
+      Promise.all([this.loadSegments(), this.loadQuarantine()]);
     },
     async onIngested(outcome) {
       this.lastJob = outcome;
-      await Promise.all([this.loadVolumes(), this.loadSegments(), this.loadJournal()]);
+      await Promise.all([
+        this.loadVolumes(),
+        this.loadSegments(),
+        this.loadJournal(),
+        this.loadQuarantine(),
+        this.loadBoard(),
+      ]);
     },
     setView(name) { this.view = name; },
   },
@@ -89,26 +134,36 @@ createApp({
   <div class="shell" v-if="profile">
     <header class="topbar">
       <div class="brand">WAL 段实验室 · {{ profile.display_name }}</div>
-      <nav class="nav">
-        <button :class="{active: view==='segments'}" @click="setView('segments')">段卷</button>
-        <button :class="{active: view==='ingest'}" @click="setView('ingest')">投喂</button>
-        <button :class="{active: view==='journal'}" @click="setView('journal')">日志</button>
-        <button :class="{active: view==='decode'}" @click="setView('decode')">解码</button>
-      </nav>
+      <div class="topbar-right">
+        <span class="policy-chip" v-if="policy" :title="policy.title">
+          walseg-01 口径乙 · 魔数撕裂禁入正式段卷
+        </span>
+        <nav class="nav">
+          <button :class="{active: view==='segments'}" @click="setView('segments')">段卷</button>
+          <button :class="{active: view==='ingest'}" @click="setView('ingest')">投喂</button>
+          <button :class="{active: view==='journal'}" @click="setView('journal')">日志</button>
+          <button :class="{active: view==='decode'}" @click="setView('decode')">解码</button>
+        </nav>
+      </div>
     </header>
     <main class="main">
-      <WalsegSegmentDeck v-show="view==='segments'" :volumes="volumes" :segments="segments"
-        :selected-vol="selectedVol" @select-vol="onSelectVol"/>
+      <div v-show="view==='segments'" class="surface-stack">
+        <WalsegVolumeBoard :cards="boardCards"/>
+        <WalsegSegmentDeck :volumes="volumes" :segments="segments" :selected-vol="selectedVol"
+          :board="currentBoard" :policy="policy" @select-vol="onSelectVol"/>
+        <WalsegQuarantineShelf :items="quarantine" :vol-key="selectedVol"/>
+      </div>
       <WalsegIngestLane v-show="view==='ingest'" :volumes="volumes" :selected-vol="selectedVol"
-        :last-job="lastJob" @ingested="onIngested"/>
+        :last-job="lastJob" :policy="policy" @ingested="onIngested"/>
       <WalsegJournalRail v-show="view==='journal'" :entries="journal"/>
-      <WalsegDecodeBench v-show="view==='decode'" :faults="faults"/>
+      <WalsegDecodeBench v-show="view==='decode'" :faults="faults" :policy="policy"/>
     </main>
   </div>
   <div v-else class="login-box panel">
     <h2>值班登录</h2>
-    <input v-model="login" placeholder="账号"/>
-    <input v-model="password" type="password" placeholder="口令"/>
+    <p class="muted">WAL 段实验室 · 夜班导入值班台（账号 walseg01 / walseg01）</p>
+    <input v-model="login" placeholder="账号" @keyup.enter="doLogin"/>
+    <input v-model="password" type="password" placeholder="口令" @keyup.enter="doLogin"/>
     <button @click="doLogin">进入实验室</button>
     <p class="tag-bad" v-if="loginError">{{ loginError }}</p>
   </div>
